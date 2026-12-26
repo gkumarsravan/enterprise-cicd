@@ -8,6 +8,10 @@ import javax.servlet.ServletContextEvent;
 import javax.servlet.ServletContextListener;
 import javax.servlet.annotation.WebListener;
 import javax.sql.DataSource;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -47,11 +51,25 @@ public class DatabaseManager implements ServletContextListener {
 
         dataSource = new HikariDataSource(config);
 
-        Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration/" + dbType)
-                .load();
-        flyway.migrate();
+        try {
+            Path tempMigrationDir = Files.createTempDirectory("flyway-" + dbType + "-");
+            String resourcePath = "/db/migration/" + dbType + "/V1__create_employees_table.sql";
+            try (InputStream is = DatabaseManager.class.getResourceAsStream(resourcePath)) {
+                if (is == null) {
+                    throw new IllegalStateException("Migration script not found on classpath: " + resourcePath);
+                }
+                Files.copy(is, tempMigrationDir.resolve("V1__create_employees_table.sql"), StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            Flyway flyway = Flyway.configure()
+                    .dataSource(dataSource)
+                    .locations("filesystem:" + tempMigrationDir.toAbsolutePath())
+                    .baselineOnMigrate(true)
+                    .load();
+            flyway.migrate();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to initialize database migrations", e);
+        }
     }
 
     @Override
