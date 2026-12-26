@@ -34,7 +34,8 @@ pipeline {
         stage('Deploy to WebSphere Liberty') {
             steps {
                 sh """
-                    scp -o StrictHostKeyChecking=no application/target/employee-management.war root@${APP_NODE}:${LIBERTY_APPS_DIR}/
+                    scp -o StrictHostKeyChecking=no application/target/employee-management.war root@${APP_NODE}:/tmp/employee-management.war
+                    ssh -o StrictHostKeyChecking=no root@${APP_NODE} "mv -f /tmp/employee-management.war ${LIBERTY_APPS_DIR}/employee-management.war"
                 """
             }
         }
@@ -42,20 +43,20 @@ pipeline {
         stage('HTTPS Smoke Test via Apache Proxy') {
             steps {
                 sh '''
+                    sleep 8
                     for i in $(seq 1 15); do
                         HEALTH_JSON=$(curl -k -s "https://${WEB_NODE}/ems/health" || true)
-                        if echo "$HEALTH_JSON" | grep -q '"status":"UP"'; then
+                        EMP_JSON=$(curl -k -s "https://${WEB_NODE}/ems/api/employees" || true)
+                        if echo "$HEALTH_JSON" | grep -q '"status":"UP"' && echo "$EMP_JSON" | grep -q 'Alice Rao'; then
                             echo "Health response: $HEALTH_JSON"
-                            break
+                            echo "Employees response: $EMP_JSON"
+                            exit 0
                         fi
-                        echo "Waiting for Liberty reload ($i/15)..."
+                        echo "Waiting for Liberty reload & DB verification ($i/15)..."
                         sleep 2
                     done
-
-                    echo "$HEALTH_JSON" | grep '"status":"UP"'
-                    EMP_JSON=$(curl -k -f -s "https://${WEB_NODE}/ems/api/employees")
-                    echo "Employees response: $EMP_JSON"
-                    echo "$EMP_JSON" | grep 'Alice Rao'
+                    echo "Smoke test timed out. Last health: $HEALTH_JSON | Last employees: $EMP_JSON"
+                    exit 1
                 '''
             }
         }
