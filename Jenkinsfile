@@ -43,8 +43,13 @@ pipeline {
             steps {
                 sh """
                     sleep 5
-                    curl -k -f -s https://${WEB_NODE}/ems/health | grep '"status":"UP"'
-                    curl -k -f -s https://${WEB_NODE}/ems/api/employees | grep 'Alice Rao'
+                    HEALTH_JSON=\$(curl -k -f -s --retry 10 --retry-delay 2 --retry-all-errors https://${WEB_NODE}/ems/health)
+                    echo "Health response: \$HEALTH_JSON"
+                    echo "\$HEALTH_JSON" | grep '"status":"UP"'
+
+                    EMP_JSON=\$(curl -k -f -s --retry 5 --retry-delay 2 --retry-all-errors https://${WEB_NODE}/ems/api/employees)
+                    echo "Employees response: \$EMP_JSON"
+                    echo "\$EMP_JSON" | grep 'Alice Rao'
                 """
             }
         }
