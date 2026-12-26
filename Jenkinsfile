@@ -41,16 +41,22 @@ pipeline {
 
         stage('HTTPS Smoke Test via Apache Proxy') {
             steps {
-                sh """
-                    sleep 5
-                    HEALTH_JSON=\$(curl -k -f -s --retry 10 --retry-delay 2 --retry-all-errors https://${WEB_NODE}/ems/health)
-                    echo "Health response: \$HEALTH_JSON"
-                    echo "\$HEALTH_JSON" | grep '"status":"UP"'
+                sh '''
+                    for i in $(seq 1 15); do
+                        HEALTH_JSON=$(curl -k -s "https://${WEB_NODE}/ems/health" || true)
+                        if echo "$HEALTH_JSON" | grep -q '"status":"UP"'; then
+                            echo "Health response: $HEALTH_JSON"
+                            break
+                        fi
+                        echo "Waiting for Liberty reload ($i/15)..."
+                        sleep 2
+                    done
 
-                    EMP_JSON=\$(curl -k -f -s --retry 5 --retry-delay 2 --retry-all-errors https://${WEB_NODE}/ems/api/employees)
-                    echo "Employees response: \$EMP_JSON"
-                    echo "\$EMP_JSON" | grep 'Alice Rao'
-                """
+                    echo "$HEALTH_JSON" | grep '"status":"UP"'
+                    EMP_JSON=$(curl -k -f -s "https://${WEB_NODE}/ems/api/employees")
+                    echo "Employees response: $EMP_JSON"
+                    echo "$EMP_JSON" | grep 'Alice Rao'
+                '''
             }
         }
     }
