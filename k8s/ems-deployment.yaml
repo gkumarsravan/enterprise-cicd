@@ -14,16 +14,6 @@ data:
   DB_PORT: "5432"
   DB_NAME: "employee_db"
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ems-db-secret
-  namespace: enterprise-ems
-type: Opaque
-stringData:
-  DB_USER: "employee_user"
-  DB_PASSWORD: "Employee@2026"
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -33,6 +23,8 @@ metadata:
     app: ems-liberty
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: ems-liberty
@@ -43,7 +35,7 @@ spec:
     spec:
       containers:
         - name: ems-liberty
-          image: ems-liberty:1.0.0
+          image: localhost/ems-liberty:1.0.0
           imagePullPolicy: Never
           ports:
             - containerPort: 9080
@@ -52,25 +44,32 @@ spec:
                 name: ems-db-config
             - secretRef:
                 name: ems-db-secret
+          startupProbe:
+            httpGet:
+              path: /ems/health
+              port: 9080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 18
           readinessProbe:
             httpGet:
               path: /ems/health
               port: 9080
-            initialDelaySeconds: 15
             periodSeconds: 10
+            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /ems/health
               port: 9080
-            initialDelaySeconds: 30
             periodSeconds: 20
+            failureThreshold: 3
           resources:
             requests:
-              memory: "256Mi"
-              cpu: "200m"
+              memory: "128Mi"
+              cpu: "50m"
             limits:
-              memory: "512Mi"
-              cpu: "500m"
+              memory: "768Mi"
+              cpu: "1000m"
 ---
 apiVersion: v1
 kind: Service
