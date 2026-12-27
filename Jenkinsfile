@@ -87,12 +87,10 @@ pipeline {
                     IMAGE_TAG="localhost/ems-liberty:1.0.${BUILD_NUMBER}"
                     ssh -o StrictHostKeyChecking=no root@${K8S_HOST} "
                         kubectl -n enterprise-ems set image deployment/ems-liberty ems-liberty=${IMAGE_TAG} &&
-                        kubectl -n enterprise-ems rollout status deployment/ems-liberty --timeout=180s &&
-                        pkill -f 'port-forward.*30090:80' 2>/dev/null || true &&
-                        nohup kubectl -n enterprise-ems port-forward --address 0.0.0.0 svc/ems-liberty-svc 30090:80 > /tmp/k8s-port-forward.log 2>&1 </dev/null &
+                        kubectl -n enterprise-ems rollout status deployment/ems-liberty --timeout=240s
                     "
 
-                    sleep 3
+                    sleep 4
                     for i in $(seq 1 15); do
                         HEALTH=$(curl -sf http://${K8S_HOST}:30090/ems/health || true)
                         EMPLOYEES=$(curl -sf http://${K8S_HOST}:30090/ems/api/employees || true)
